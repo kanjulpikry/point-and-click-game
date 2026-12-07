@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Light</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #070a14;
+    color: #f6ecd6;
+    font-family: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #stage {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: 0 0;
+    overflow: hidden;
+    background: #070a1c;
+  }
+
+  #game {
+    position: absolute;
+    inset: 0;
+    width: 1280px;
+    height: 720px;
+    display: block;
+    touch-action: none;
+  }
+
+  /* Dialogue box: sits in the upper storm sky, clear of the lighthouse tower and banners. */
+  #dialogue {
+    position: absolute;
+    top: 12px;
+    left: 344px;
+    width: 912px;
+    min-height: 92px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 18px 8px 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(14, 17, 34, 0.92), rgba(9, 11, 24, 0.94));
+    border: 2px solid rgba(201, 162, 74, 0.85);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 224, 150, 0.22);
+    cursor: pointer;
+    transition: opacity 0.35s ease, border-color 0.25s ease;
+  }
+  #dialogue.soot {
+    border-color: rgba(164, 198, 112, 0.88);
+    background: linear-gradient(180deg, rgba(16, 15, 32, 0.94), rgba(10, 10, 22, 0.96));
+  }
+  #dialogue.dim {
+    opacity: 0.72;
+  }
+
+  #portrait {
+    flex: 0 0 72px;
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    border: 2px solid rgba(201, 162, 74, 0.8);
+    background: #14121e;
+    display: block;
+  }
+  #dialogue.soot #portrait {
+    border-color: rgba(164, 198, 112, 0.85);
+  }
+
+  .dialogue-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .dialogue-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  #speaker {
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffd27a;
+  }
+  #dialogue.soot #speaker {
+    color: #d6ec62;
+  }
+
+  #more {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffd27a;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+  #more[hidden] {
+    display: none !important;
+  }
+
+  #line {
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.3;
+    color: #fff5df;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+
+  /* Inventory strip: occupies the bottom 84 px (STRIP_HEIGHT in config.js). */
+  #inventory {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 84px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 16px;
+    background: linear-gradient(180deg, rgba(16, 15, 28, 0.96), rgba(9, 9, 18, 0.99));
+    border-top: 2px solid rgba(201, 162, 74, 0.78);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.65);
+  }
+  #inventory.open {
+    border-top-color: #ffdc7c;
+    box-shadow: 0 -6px 26px rgba(255, 210, 122, 0.25);
+  }
+
+  .satchel-tag {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-right: 10px;
+    border-right: 1px solid rgba(201, 162, 74, 0.35);
+  }
+  .satchel-title {
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #ffd27a;
+  }
+  .satchel-sub {
+    font-size: 11px;
+    color: #b7b0a0;
+    margin-top: 2px;
+  }
+
+  .slots {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 0 auto;
+  }
+
+  .slot {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 230px;
+    height: 66px;
+    padding: 4px 12px 4px 8px;
+    border-radius: 10px;
+    border: 1.5px solid rgba(130, 126, 146, 0.35);
+    background: rgba(24, 24, 40, 0.62);
+    color: #9e9aa8;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+  }
+  .slot:hover {
+    border-color: rgba(255, 220, 124, 0.65);
+  }
+  .slot.owned {
+    border-color: rgba(201, 162, 74, 0.72);
+    background: linear-gradient(180deg, rgba(44, 38, 56, 0.9), rgba(26, 23, 38, 0.95));
+    color: #f7ebd2;
+  }
+  .slot.held {
+    border-color: #ffe28a;
+    background: linear-gradient(180deg, rgba(84, 62, 30, 0.94), rgba(46, 34, 18, 0.96));
+    box-shadow: 0 0 0 2px rgba(255, 220, 124, 0.45), 0 0 18px rgba(255, 196, 90, 0.35);
+    transform: translateY(-1px);
+  }
+  .slot.picked {
+    outline: 2px solid #ffd27a;
+    outline-offset: 2px;
+  }
+
+  .slot-key {
+    position: absolute;
+    top: 4px;
+    left: 5px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(201, 162, 74, 0.25);
+    color: #c8beaa;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+  }
+  .slot.owned .slot-key {
+    background: #c9a24a;
+    color: #181208;
+  }
+
+  .slot canvas {
+    flex: 0 0 54px;
+    width: 54px;
+    height: 54px;
+    border-radius: 7px;
+    background: rgba(8, 10, 20, 0.65);
+    border: 1px solid rgba(255, 220, 124, 0.16);
+    display: block;
+  }
+  .slot.owned canvas {
+    border-color: rgba(201, 162, 74, 0.45);
+  }
+
+  .slot-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .slot-name {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #9e9aa8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot.owned .slot-name {
+    color: #fff2cf;
+  }
+  .slot .status {
+    font-size: 12px;
+    line-height: 1.25;
+    color: #828090;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .slot.owned .status {
+    color: #e2c98e;
+  }
+  .slot.held .status {
+    color: #ffe8a3;
+  }
+
+  .hud-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    text-align: right;
+    padding-left: 10px;
+    border-left: 1px solid rgba(201, 162, 74, 0.3);
+    height: 62px;
+  }
+
+  #action {
+    font-size: 17px;
+    font-weight: 700;
+    color: #ffdc7c;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  }
+
+  .controls-hint {
+    font-size: 12px;
+    color: #b8b3c2;
+    margin-top: 4px;
+    white-space: nowrap;
+  }
+
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="720" aria-label="Lantern Light: a point-and-click lighthouse adventure. Click glowing hotspots or use the keyboard to guide Wren and light the great lamp."></canvas>
+
+  <section id="dialogue" aria-label="Dialogue">
+    <canvas id="portrait" width="176" height="176" aria-hidden="true"></canvas>
+    <div class="dialogue-body">
+      <div class="dialogue-head">
+        <span id="speaker">Wren</span>
+        <span id="more" hidden>Click or Space &#9662;</span>
+      </div>
+      <p id="line"></p>
+    </div>
+  </section>
+
+  <footer id="inventory" aria-label="Satchel inventory">
+    <div class="satchel-tag">
+      <span class="satchel-title">Satchel</span>
+      <span class="satchel-sub">Key I</span>
+    </div>
+    <div class="slots">
+      <button type="button" class="slot" data-item="key" aria-label="Slot 1: Brass key">
+        <span class="slot-key">1</span>
+        <canvas width="128" height="128" aria-hidden="true"></canvas>
+        <span class="slot-info">
+          <span class="slot-name">Brass key</span>
+          <span class="status">Not found yet</span>
+        </span>
+      </button>
+      <button type="button" class="slot" data-item="tinderbox" aria-label="Slot 2: Tinderbox">
+        <span class="slot-key">2</span>
+        <canvas width="128" height="128" aria-hidden="true"></canvas>
+        <span class="slot-info">
+          <span class="slot-name">Tinderbox</span>
+          <span class="status">Not found yet</span>
+        </span>
+      </button>
+      <button type="button" class="slot" data-item="oil" aria-label="Slot 3: Oil can">
+        <span class="slot-key">3</span>
+        <canvas width="128" height="128" aria-hidden="true"></canvas>
+        <span class="slot-info">
+          <span class="slot-name">Oil can</span>
+          <span class="status">Not found yet</span>
+        </span>
+      </button>
+    </div>
+    <div class="hud-right">
+      <div id="action">Click to walk. Hover the glowing spots.</div>
+      <div class="controls-hint">1-9 / Tab select &middot; Enter use &middot; H hints &middot; M mute &middot; R restart</div>
+    </div>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
